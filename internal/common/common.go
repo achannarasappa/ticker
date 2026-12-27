@@ -66,6 +66,7 @@ type ConfigColorScheme struct {
 }
 
 type ConfigAssetGroup struct {
+	Sort      string   `yaml:"sort"`
 	Name      string   `yaml:"name"`
 	Watchlist []string `yaml:"watchlist"`
 	Lots      []Lot    `yaml:"lots"`     // Preferred field name

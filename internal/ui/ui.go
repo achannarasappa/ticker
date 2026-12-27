@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"sync"
 	"time"
@@ -83,6 +84,11 @@ func NewModel(dep c.Dependencies, ctx c.Context, monitors *mon.Monitor, version 
 
 	groupMaxIndex := len(ctx.Groups) - 1
 
+	initialSort := ctx.Config.Sort
+	if len(ctx.Groups) > 0 {
+		initialSort = cmp.Or(ctx.Groups[0].Sort, initialSort)
+	}
+
 	return &Model{
 		ctx:               ctx,
 		headerHeight:      getVerticalMargin(ctx.Config),
@@ -94,7 +100,7 @@ func NewModel(dep c.Dependencies, ctx c.Context, monitors *mon.Monitor, version 
 		assetQuotesLookup: make(map[string]int),
 		positionSummary:   asset.PositionSummary{},
 		watchlist: watchlist.NewModel(watchlist.Config{
-			Sort:                  ctx.Config.Sort,
+			Sort:                  initialSort,
 			Separate:              ctx.Config.Separate,
 			ShowPositions:         ctx.Config.ShowPositions,
 			ExtraInfoExchange:     ctx.Config.ExtraInfoExchange,
@@ -105,7 +111,7 @@ func NewModel(dep c.Dependencies, ctx c.Context, monitors *mon.Monitor, version 
 		groupMaxIndex:      groupMaxIndex,
 		groupSelectedIndex: 0,
 		groupSelectedName:  "       ",
-		currentSort:        ctx.Config.Sort,
+		currentSort:        initialSort,
 		monitors:           monitors,
 		version:            version,
 		releasesURL:        dep.GitHubReleasesURL,
@@ -136,6 +142,14 @@ func (m *Model) Init() tea.Cmd {
 	)
 }
 
+func (m *Model) applyGroupSort(prevSort string) {
+	groupSort := m.ctx.Groups[m.groupSelectedIndex].Sort
+	if groupSort != "" || prevSort != "" {
+		m.currentSort = cmp.Or(groupSort, m.ctx.Config.Sort)
+		m.watchlist, _ = m.watchlist.Update(watchlist.ChangeSortMsg(m.currentSort))
+	}
+}
+
 // Update hook for bubbletea
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) { //nolint:maintidx
 	var cmd tea.Cmd
@@ -153,7 +167,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) { //nolint:maintidx
 				groupSelectedCursor = 1
 			}
 
+			prevSort := m.ctx.Groups[m.groupSelectedIndex].Sort
+
 			m.groupSelectedIndex = (m.groupSelectedIndex + groupSelectedCursor + m.groupMaxIndex + 1) % (m.groupMaxIndex + 1)
+			m.applyGroupSort(prevSort)
 
 			// Invalidate all previous ticks, incremental price updates, and full price updates
 			m.versionVector++

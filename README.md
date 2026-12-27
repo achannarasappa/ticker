@@ -124,6 +124,7 @@ lots:
     fixed_cost: 7.00 # e.g. brokerage commission fee
 groups:
   - name: crypto
+    sort: user
     watchlist:
       - SHIB-USD
       - VGX-USD
@@ -153,6 +154,8 @@ It's possible to set a custom sort order with the `--sort` flag or `sort:` confi
 * `alpha` to sort alphabetically by symbol
 * `value` to sort by position value
 * `user` to sort by the order defined in configuration with positions on first then watched symbols
+
+Each group can set its own `sort` option. Groups without one use the global sort order.
 
 ### Groups
 

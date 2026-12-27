@@ -142,6 +142,14 @@ func (m *Model) Init() tea.Cmd {
 	)
 }
 
+func (m *Model) applyGroupSort(prevSort string) {
+	groupSort := m.ctx.Groups[m.groupSelectedIndex].Sort
+	if groupSort != "" || prevSort != "" {
+		m.currentSort = cmp.Or(groupSort, m.ctx.Config.Sort)
+		m.watchlist, _ = m.watchlist.Update(watchlist.ChangeSortMsg(m.currentSort))
+	}
+}
+
 // Update hook for bubbletea
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) { //nolint:maintidx
 	var cmd tea.Cmd
@@ -162,11 +170,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) { //nolint:maintidx
 			prevSort := m.ctx.Groups[m.groupSelectedIndex].Sort
 
 			m.groupSelectedIndex = (m.groupSelectedIndex + groupSelectedCursor + m.groupMaxIndex + 1) % (m.groupMaxIndex + 1)
-			groupSort := m.ctx.Groups[m.groupSelectedIndex].Sort
-			if groupSort != "" || prevSort != "" {
-				m.currentSort = cmp.Or(groupSort, m.ctx.Config.Sort)
-				m.watchlist, _ = m.watchlist.Update(watchlist.ChangeSortMsg(m.currentSort))
-			}
+			m.applyGroupSort(prevSort)
 
 			// Invalidate all previous ticks, incremental price updates, and full price updates
 			m.versionVector++

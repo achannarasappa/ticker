@@ -36,6 +36,7 @@ type Config struct {
 	Watchlist                         []string           `yaml:"watchlist"`
 	Lots                              []Lot              `yaml:"lots"`
 	Separate                          bool               `yaml:"show-separator"`
+	ThousandsSeparator                string             `yaml:"thousands-separator"`
 	ExtraInfoExchange                 bool               `yaml:"show-tags"`
 	ExtraInfoFundamentals             bool               `yaml:"show-fundamentals"`
 	ShowSummary                       bool               `yaml:"show-summary"`
@@ -139,13 +140,14 @@ type CurrencyRate struct {
 
 // Styles represents style functions for components of the UI
 type Styles struct {
-	Text      StyleFn
-	TextLight StyleFn
-	TextLabel StyleFn
-	TextBold  StyleFn
-	TextLine  StyleFn
-	TextPrice func(float64, string) string
-	Tag       StyleFn
+	ThousandsSeparator string
+	Text               StyleFn
+	TextLight          StyleFn
+	TextLabel          StyleFn
+	TextBold           StyleFn
+	TextLine           StyleFn
+	TextPrice          func(float64, string) string
+	Tag                StyleFn
 }
 
 // StyleFn is a function that styles text

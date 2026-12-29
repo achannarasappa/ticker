@@ -1,6 +1,8 @@
 package util_test
 
 import (
+	"math"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -19,6 +21,24 @@ var _ = Describe("Util", func() {
 		TextPrice: func(percent float64, text string) string { return text },
 		Tag:       func(v string) string { return v },
 	}
+
+	DescribeTable("NumberFormatter",
+		func(separator string, value float64, variable bool, want string) {
+			Expect(NumberFormatter(separator)(value, variable)).To(Equal(want))
+		},
+		Entry("disabled", "", 7453823.0, false, "7453823.00"),
+		Entry("multiple groups", ",", 7453823.0, false, "7,453,823.00"),
+		Entry("negative", "'", -1234.56, false, "-1'234.56"),
+		Entry("three negative digits", ",", -123.0, false, "-123.00"),
+		Entry("variable precision", " ", -12345.0, true, "-12 345.0"),
+		Entry("rounding across a boundary", ",", 999.999, false, "1,000.00"),
+		Entry("comma decimal", ".", 12345.67, false, "12.345,67"),
+		Entry("exact scaling boundary", ",", 1000000.0, true, "1,000,000"),
+		Entry("scaled millions", ".", 43523398.0, true, "43,523 M"),
+		Entry("scaled billions", ",", 43523398000.0, true, "43.523 B"),
+		Entry("scaled trillions", ",", 43523398000000.0, true, "43.523 T"),
+		Entry("non-finite", ",", math.Inf(1), false, "+Inf"),
+	)
 
 	Describe("ConvertFloatToString", func() {
 		It("should convert a float to a precision of two", func() {

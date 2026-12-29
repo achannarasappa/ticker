@@ -105,7 +105,7 @@ func (m *Model) Update(msg tea.Msg) (*Model, tea.Cmd) {
 		m.assetsBySymbol = assetsBySymbol
 
 		// TODO: only set conditionally if all assets have changed
-		m.cellWidths = getCellWidths(m.assets)
+		m.cellWidths = m.measureColumns()
 		for i, r := range m.rows {
 			m.rows[i], _ = r.Update(row.SetCellWidthsMsg{
 				Width:      m.width,
@@ -118,7 +118,7 @@ func (m *Model) Update(msg tea.Msg) (*Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 
 		m.width = msg.Width
-		m.cellWidths = getCellWidths(m.assets)
+		m.cellWidths = m.measureColumns()
 		for i, r := range m.rows {
 			m.rows[i], _ = r.Update(row.SetCellWidthsMsg{
 				Width:      m.width,
@@ -182,11 +182,15 @@ func (m *Model) View() string {
 	return strings.Join(rows, "\n")
 
 }
-func getCellWidths(assets []*c.Asset) row.CellWidthsContainer {
+
+func (m *Model) measureColumns() row.CellWidthsContainer {
+	if m.config.Styles.ThousandsSeparator != "" {
+		return row.GroupedCellWidths(m.rows)
+	}
 
 	cellMaxWidths := row.CellWidthsContainer{}
 
-	for _, asset := range assets {
+	for _, asset := range m.assets {
 		var quoteLength int
 
 		volumeMarketCapLength := len(u.ConvertFloatToString(asset.QuoteExtended.MarketCap, true))

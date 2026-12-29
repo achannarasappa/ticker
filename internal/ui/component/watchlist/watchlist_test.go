@@ -33,6 +33,46 @@ var _ = Describe("Watchlist", func() {
 		Tag:       func(v string) string { return v },
 	}
 
+	It("fits grouped values across resizes, including a scaled market cap and an unscaled volume", func() {
+		styles := stylesFixture
+		styles.ThousandsSeparator = ","
+		m := NewModel(Config{Styles: styles, ShowPositions: true, ExtraInfoFundamentals: true, Sort: "alpha"})
+		assets := SetAssetsMsg{{
+			Symbol: "ONE", Name: "Company", Meta: c.Meta{IsVariablePrecision: true},
+			QuotePrice: c.QuotePrice{Price: 12345.67, PricePrevClose: 12000, PriceOpen: 11234,
+				PriceDayLow: 10000, PriceDayHigh: 12500, Change: -1234, ChangePercent: -10},
+			QuoteExtended: c.QuoteExtended{MarketCap: 12500000, Volume: 987654, FiftyTwoWeekHigh: 13200, FiftyTwoWeekLow: 9000},
+			Position:      c.Position{Value: 7453823, UnitCost: 11111.22, Quantity: 54321},
+		}}
+		m.Update(assets)
+		for _, width := range []int{240, 80, 110, 240} {
+			m.Update(tea.WindowSizeMsg{Width: width})
+			output := removeFormatting(m.View())
+			Expect(output).To(ContainSubstring("12,345.67"))
+			Expect(output).To(ContainSubstring("-1,234.0 (-10.00%)"))
+			Expect(output).To(ContainSubstring("7,453,823.00"))
+			for _, line := range strings.Split(output, "\n") {
+				Expect([]rune(line)).To(HaveLen(width))
+			}
+			if width == 240 {
+				for _, value := range []string{"11,111.22", "54,321.00", "10,000.00 - 12,500.00", "9,000.00 - 13,200.00", "12.500 M", "987,654.00"} {
+					Expect(output).To(ContainSubstring(value))
+				}
+			}
+		}
+	})
+
+	It("updates the price animation across a digit grouping boundary", func() {
+		styles := stylesFixture
+		styles.ThousandsSeparator = "."
+		m := NewModel(Config{Styles: styles})
+		for _, price := range []float64{999.99, 1000, 1000.01, 999.99} {
+			m.Update(SetAssetsMsg{{Symbol: "ONE", QuotePrice: c.QuotePrice{Price: price}}})
+			expected := map[float64]string{999.99: "999,99", 1000: "1.000,00", 1000.01: "1.000,01"}
+			Expect(removeFormatting(m.View())).To(ContainSubstring(expected[price]))
+		}
+	})
+
 	It("should render a watchlist", func() {
 		m := NewModel(Config{
 			Styles:                stylesFixture,

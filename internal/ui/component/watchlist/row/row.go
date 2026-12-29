@@ -71,6 +71,7 @@ type Model struct {
 
 // New returns a model with default values
 func New(config Config) *Model {
+	format := u.NumberFormatter(config.Styles.ThousandsSeparator)
 
 	var id int
 
@@ -84,7 +85,7 @@ func New(config Config) *Model {
 		id:                   id,
 		width:                80,
 		config:               config,
-		priceNoChangeSegment: u.ConvertFloatToString(config.Asset.QuotePrice.Price, config.Asset.Meta.IsVariablePrecision),
+		priceNoChangeSegment: format(config.Asset.QuotePrice.Price, config.Asset.Meta.IsVariablePrecision),
 		priceChangeSegment:   "",
 	}
 }
@@ -104,6 +105,7 @@ func (m *Model) Update(msg tea.Msg) (*Model, tea.Cmd) {
 		return m, nil
 
 	case UpdateAssetMsg:
+		format := u.NumberFormatter(m.config.Styles.ThousandsSeparator)
 
 		// If symbol has not changed and price has changed then start the price animation
 		if m.config.Asset.Symbol == msg.Symbol && m.config.Asset.QuotePrice.Price != msg.QuotePrice.Price {
@@ -111,8 +113,8 @@ func (m *Model) Update(msg tea.Msg) (*Model, tea.Cmd) {
 			m.priceStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("15")).Background(lipgloss.Color(""))
 			m.frame = 0
 
-			oldPrice := u.ConvertFloatToString(m.config.Asset.QuotePrice.Price, m.config.Asset.Meta.IsVariablePrecision)
-			newPrice := u.ConvertFloatToString(msg.QuotePrice.Price, msg.Meta.IsVariablePrecision)
+			oldPrice := format(m.config.Asset.QuotePrice.Price, m.config.Asset.Meta.IsVariablePrecision)
+			newPrice := format(msg.QuotePrice.Price, msg.Meta.IsVariablePrecision)
 
 			if msg.QuotePrice.Price > m.config.Asset.QuotePrice.Price {
 				m.priceChangeDirection = 1
@@ -147,7 +149,7 @@ func (m *Model) Update(msg tea.Msg) (*Model, tea.Cmd) {
 
 		// If symbol has changed or price has not changed then just update the asset
 		m.config.Asset = msg
-		m.priceNoChangeSegment = u.ConvertFloatToString(msg.QuotePrice.Price, msg.Meta.IsVariablePrecision)
+		m.priceNoChangeSegment = format(msg.QuotePrice.Price, msg.Meta.IsVariablePrecision)
 		m.priceChangeSegment = ""
 
 		return m, nil
@@ -235,6 +237,29 @@ func (m *Model) View() string {
 	return grid.Render(grid.Grid{Rows: rows, GutterHorizontal: WidthGutter})
 }
 
+// GroupedCellWidths measures the actual lines because signs, grouping, percentages
+// and scaling can make a smaller value wider than the maximum price.
+func GroupedCellWidths(rows []*Model) CellWidthsContainer {
+	var widths CellWidthsContainer
+	for _, m := range rows {
+		a, styles := m.config.Asset, m.config.Styles
+		quote := textQuote(a, styles, m.priceStyle, m.priceNoChangeSegment, m.priceChangeSegment)
+		widths.WidthQuote = max(widths.WidthQuote, lipgloss.Width(quote))
+
+		if m.config.ShowPositions {
+			widths.WidthPosition = max(widths.WidthPosition, lipgloss.Width(textPosition(a, styles)))
+			widths.WidthPositionExtended = max(widths.WidthPositionExtended, lipgloss.Width(textPositionExtended(a, styles)))
+		}
+		if m.config.ExtraInfoFundamentals {
+			widths.WidthQuoteExtended = max(widths.WidthQuoteExtended, lipgloss.Width(textQuoteExtended(a, styles)))
+			widths.WidthQuoteRange = max(widths.WidthQuoteRange, lipgloss.Width(textQuoteRange(a, styles)))
+			widths.WidthVolumeMarketCap = max(widths.WidthVolumeMarketCap, lipgloss.Width(textVolumeMarketCap(a, styles)))
+		}
+	}
+
+	return widths
+}
+
 func (m *Model) buildCells() []grid.Cell {
 
 	if !m.config.ExtraInfoFundamentals && !m.config.ShowPositions {
@@ -297,7 +322,7 @@ func (m *Model) buildCells() []grid.Cell {
 					VisibleMinWidth: widthMinTerm + m.cellWidths.WidthQuoteExtended + (6 * WidthGutter) + (3 * WidthLabel) + m.cellWidths.WidthQuoteRange + m.cellWidths.WidthVolumeMarketCap,
 				},
 				{
-					Text:            textVolumeMarketCap(m.config.Asset),
+					Text:            textVolumeMarketCap(m.config.Asset, m.config.Styles),
 					Width:           m.cellWidths.WidthVolumeMarketCap,
 					Align:           grid.Right,
 					VisibleMinWidth: widthMinTerm + m.cellWidths.WidthQuoteExtended + (5 * WidthGutter) + (2 * WidthLabel) + m.cellWidths.WidthQuoteRange + m.cellWidths.WidthVolumeMarketCap,
@@ -358,6 +383,7 @@ func textQuote(asset *c.Asset, styles c.Styles, priceStyle lipgloss.Style, price
 }
 
 func textPosition(asset *c.Asset, styles c.Styles) string {
+	format := u.NumberFormatter(styles.ThousandsSeparator)
 
 	positionValue := ""
 	positionChange := ""
@@ -366,7 +392,7 @@ func textPosition(asset *c.Asset, styles c.Styles) string {
 		positionValue = u.ValueText(asset.Position.Value, styles) +
 			styles.TextLight(
 				" ("+
-					u.ConvertFloatToString(asset.Position.Weight, asset.Meta.IsVariablePrecision)+"%"+
+					format(asset.Position.Weight, asset.Meta.IsVariablePrecision)+"%"+
 					")")
 	}
 	if asset.Position.TotalChange.Amount != 0.0 {
@@ -379,25 +405,26 @@ func textPosition(asset *c.Asset, styles c.Styles) string {
 }
 
 func textQuoteExtended(asset *c.Asset, styles c.Styles) string {
+	format := u.NumberFormatter(styles.ThousandsSeparator)
 
 	if asset.Class == c.AssetClassFuturesContract && asset.QuoteFutures.IndexPrice == 0.0 {
 		return ""
 	}
 
 	if asset.Class == c.AssetClassFuturesContract {
-		return styles.Text(u.ConvertFloatToString(asset.QuoteFutures.IndexPrice, asset.Meta.IsVariablePrecision)) +
+		return styles.Text(format(asset.QuoteFutures.IndexPrice, asset.Meta.IsVariablePrecision)) +
 			"\n" +
-			styles.Text(u.ConvertFloatToString(asset.QuoteFutures.Basis, false)) + "%"
+			styles.Text(format(asset.QuoteFutures.Basis, false)) + "%"
 	}
 
 	if asset.QuotePrice.PriceOpen == 0.0 {
-		return styles.Text(u.ConvertFloatToString(asset.QuotePrice.PricePrevClose, asset.Meta.IsVariablePrecision)) +
+		return styles.Text(format(asset.QuotePrice.PricePrevClose, asset.Meta.IsVariablePrecision)) +
 			"\n"
 	}
 
-	return styles.Text(u.ConvertFloatToString(asset.QuotePrice.PricePrevClose, asset.Meta.IsVariablePrecision)) +
+	return styles.Text(format(asset.QuotePrice.PricePrevClose, asset.Meta.IsVariablePrecision)) +
 		"\n" +
-		styles.Text(u.ConvertFloatToString(asset.QuotePrice.PriceOpen, asset.Meta.IsVariablePrecision))
+		styles.Text(format(asset.QuotePrice.PriceOpen, asset.Meta.IsVariablePrecision))
 
 }
 
@@ -424,14 +451,15 @@ func textQuoteExtendedLabels(asset *c.Asset, styles c.Styles) string {
 }
 
 func textPositionExtended(asset *c.Asset, styles c.Styles) string {
+	format := u.NumberFormatter(styles.ThousandsSeparator)
 
 	if asset.Position.Quantity == 0.0 {
 		return ""
 	}
 
-	return styles.Text(u.ConvertFloatToString(asset.Position.UnitCost, asset.Meta.IsVariablePrecision)) +
+	return styles.Text(format(asset.Position.UnitCost, asset.Meta.IsVariablePrecision)) +
 		"\n" +
-		styles.Text(u.ConvertFloatToString(asset.Position.Quantity, asset.Meta.IsVariablePrecision))
+		styles.Text(format(asset.Position.Quantity, asset.Meta.IsVariablePrecision))
 
 }
 
@@ -447,13 +475,14 @@ func textPositionExtendedLabels(asset *c.Asset, styles c.Styles) string {
 }
 
 func textQuoteRange(asset *c.Asset, styles c.Styles) string {
+	format := u.NumberFormatter(styles.ThousandsSeparator)
 
 	if asset.Class == c.AssetClassFuturesContract {
 
 		if asset.QuotePrice.PriceDayHigh != 0.0 && asset.QuotePrice.PriceDayLow != 0.0 {
-			return u.ConvertFloatToString(asset.QuotePrice.PriceDayLow, asset.Meta.IsVariablePrecision) +
+			return format(asset.QuotePrice.PriceDayLow, asset.Meta.IsVariablePrecision) +
 				styles.Text(" - ") +
-				u.ConvertFloatToString(asset.QuotePrice.PriceDayHigh, asset.Meta.IsVariablePrecision) +
+				format(asset.QuotePrice.PriceDayHigh, asset.Meta.IsVariablePrecision) +
 				"\n" +
 				asset.QuoteFutures.Expiry
 		}
@@ -463,13 +492,13 @@ func textQuoteRange(asset *c.Asset, styles c.Styles) string {
 	}
 
 	if asset.QuotePrice.PriceDayHigh != 0.0 && asset.QuotePrice.PriceDayLow != 0.0 {
-		return u.ConvertFloatToString(asset.QuotePrice.PriceDayLow, asset.Meta.IsVariablePrecision) +
+		return format(asset.QuotePrice.PriceDayLow, asset.Meta.IsVariablePrecision) +
 			styles.Text(" - ") +
-			u.ConvertFloatToString(asset.QuotePrice.PriceDayHigh, asset.Meta.IsVariablePrecision) +
+			format(asset.QuotePrice.PriceDayHigh, asset.Meta.IsVariablePrecision) +
 			"\n" +
-			u.ConvertFloatToString(asset.QuoteExtended.FiftyTwoWeekLow, asset.Meta.IsVariablePrecision) +
+			format(asset.QuoteExtended.FiftyTwoWeekLow, asset.Meta.IsVariablePrecision) +
 			styles.Text(" - ") +
-			u.ConvertFloatToString(asset.QuoteExtended.FiftyTwoWeekHigh, asset.Meta.IsVariablePrecision)
+			format(asset.QuoteExtended.FiftyTwoWeekHigh, asset.Meta.IsVariablePrecision)
 	}
 
 	return ""
@@ -498,17 +527,18 @@ func textQuoteRangeLabels(asset *c.Asset, styles c.Styles) string {
 	return ""
 }
 
-func textVolumeMarketCap(asset *c.Asset) string {
+func textVolumeMarketCap(asset *c.Asset, styles c.Styles) string {
+	format := u.NumberFormatter(styles.ThousandsSeparator)
 
 	if asset.Class == c.AssetClassFuturesContract {
-		return u.ConvertFloatToString(asset.QuoteFutures.OpenInterest, true) +
+		return format(asset.QuoteFutures.OpenInterest, true) +
 			"\n" +
-			u.ConvertFloatToString(asset.QuoteExtended.Volume, true)
+			format(asset.QuoteExtended.Volume, true)
 	}
 
-	return u.ConvertFloatToString(asset.QuoteExtended.MarketCap, true) +
+	return format(asset.QuoteExtended.MarketCap, true) +
 		"\n" +
-		u.ConvertFloatToString(asset.QuoteExtended.Volume, true)
+		format(asset.QuoteExtended.Volume, true)
 }
 func textVolumeMarketCapLabels(asset *c.Asset, styles c.Styles) string {
 
@@ -536,15 +566,16 @@ func textMarketState(asset *c.Asset, styles c.Styles) string {
 }
 
 func quoteChangeText(change float64, changePercent float64, isVariablePrecision bool, styles c.Styles) string {
+	format := u.NumberFormatter(styles.ThousandsSeparator)
 	if change == 0.0 {
-		return styles.TextPrice(changePercent, "  "+u.ConvertFloatToString(change, isVariablePrecision)+" ("+u.ConvertFloatToString(changePercent, false)+"%)")
+		return styles.TextPrice(changePercent, "  "+format(change, isVariablePrecision)+" ("+format(changePercent, false)+"%)")
 	}
 
 	if change > 0.0 {
-		return styles.TextPrice(changePercent, "↑ "+u.ConvertFloatToString(change, isVariablePrecision)+" ("+u.ConvertFloatToString(changePercent, false)+"%)")
+		return styles.TextPrice(changePercent, "↑ "+format(change, isVariablePrecision)+" ("+format(changePercent, false)+"%)")
 	}
 
-	return styles.TextPrice(changePercent, "↓ "+u.ConvertFloatToString(change, isVariablePrecision)+" ("+u.ConvertFloatToString(changePercent, false)+"%)")
+	return styles.TextPrice(changePercent, "↓ "+format(change, isVariablePrecision)+" ("+format(changePercent, false)+"%)")
 }
 
 func textSeparator(width int, styles c.Styles) string {

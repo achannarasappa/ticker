@@ -52,21 +52,27 @@ func (m *Model) Update(msg tea.Msg) (*Model, tea.Cmd) {
 
 // View rendering hook for bubbletea
 func (m *Model) View() string {
+	format := u.NumberFormatter(m.styles.ThousandsSeparator)
 
 	if m.width < 80 {
 		return ""
 	}
 
-	textChange := m.styles.TextLabel("Day Change: ") + quoteChangeText(m.summary.DayChange.Amount, m.summary.DayChange.Percent, m.styles) +
-		m.styles.TextLabel(" • ") +
-		m.styles.TextLabel("Change: ") + quoteChangeText(m.summary.TotalChange.Amount, m.summary.TotalChange.Percent, m.styles)
+	day := m.styles.TextLabel("Day Change: ") + quoteChangeText(m.summary.DayChange.Amount, m.summary.DayChange.Percent, m.styles)
+	total := m.styles.TextLabel("Change: ") + quoteChangeText(m.summary.TotalChange.Amount, m.summary.TotalChange.Percent, m.styles)
+	textChange := day + m.styles.TextLabel(" • ") + total
 	widthChange := ansi.PrintableRuneWidth(textChange)
+	// Reuse the divider line to keep the two-row header without cutting a number.
+	if widthChange > m.width {
+		return day + "\n" + total
+	}
+
 	textValue := m.styles.TextLabel(" • ") +
-		m.styles.TextLabel("Value: ") + m.styles.TextLabel(u.ConvertFloatToString(m.summary.Value, false))
+		m.styles.TextLabel("Value: ") + m.styles.TextLabel(format(m.summary.Value, false))
 	widthValue := ansi.PrintableRuneWidth(textValue)
 	textCost := m.styles.TextLabel(" • ") +
-		m.styles.TextLabel("Cost: ") + m.styles.TextLabel(u.ConvertFloatToString(m.summary.Cost, false))
-	widthCost := ansi.PrintableRuneWidth(textValue)
+		m.styles.TextLabel("Cost: ") + m.styles.TextLabel(format(m.summary.Cost, false))
+	widthCost := max(widthValue, ansi.PrintableRuneWidth(textCost))
 
 	return grid.Render(grid.Grid{
 		Rows: []grid.Row{
@@ -80,12 +86,12 @@ func (m *Model) View() string {
 					{
 						Text:            textValue,
 						Width:           widthValue,
-						VisibleMinWidth: widthChange + widthValue,
+						VisibleMinWidth: widthChange + widthValue + 1,
 					},
 					{
 						Text:            textCost,
 						Width:           widthCost,
-						VisibleMinWidth: widthChange + widthValue + widthCost,
+						VisibleMinWidth: widthChange + widthValue + widthCost + 2,
 					},
 				},
 			},
@@ -102,13 +108,14 @@ func (m *Model) View() string {
 }
 
 func quoteChangeText(change float64, changePercent float64, styles c.Styles) string {
+	format := u.NumberFormatter(styles.ThousandsSeparator)
 	if change == 0.0 {
-		return styles.TextLabel(u.ConvertFloatToString(change, false) + " (" + u.ConvertFloatToString(changePercent, false) + "%)")
+		return styles.TextLabel(format(change, false) + " (" + format(changePercent, false) + "%)")
 	}
 
 	if change > 0.0 {
-		return styles.TextPrice(changePercent, "↑ "+u.ConvertFloatToString(change, false)+" ("+u.ConvertFloatToString(changePercent, false)+"%)")
+		return styles.TextPrice(changePercent, "↑ "+format(change, false)+" ("+format(changePercent, false)+"%)")
 	}
 
-	return styles.TextPrice(changePercent, "↓ "+u.ConvertFloatToString(change, false)+" ("+u.ConvertFloatToString(changePercent, false)+"%)")
+	return styles.TextPrice(changePercent, "↓ "+format(change, false)+" ("+format(changePercent, false)+"%)")
 }

@@ -29,6 +29,38 @@ var _ = Describe("Summary", func() {
 		Tag:       func(v string) string { return v },
 	}}}
 
+	It("keeps the full grouped cost even when the current value is shorter", func() {
+		ctx := ctxFixture
+		ctx.Reference.Styles.ThousandsSeparator = ","
+		m := NewModel(ctx)
+		m.Update(tea.WindowSizeMsg{Width: 120})
+		m.Update(SetSummaryMsg(asset.PositionSummary{
+			Value: 1234, Cost: 7453823, DayChange: c.PositionChange{Amount: -1100, Percent: -12},
+		}))
+		output := removeFormatting(m.View())
+		Expect(output).To(ContainSubstring("↓ -1,100.00 (-12.00%)"))
+		Expect(output).To(ContainSubstring("Value: 1,234.00"))
+		Expect(output).To(ContainSubstring("Cost: 7,453,823.00"))
+	})
+
+	It("keeps both grouped changes inside the two-line header on narrow terminals", func() {
+		ctx := ctxFixture
+		ctx.Reference.Styles.ThousandsSeparator = ","
+		m := NewModel(ctx)
+		m.Update(SetSummaryMsg(asset.PositionSummary{
+			DayChange:   c.PositionChange{Amount: -1234567890, Percent: -12},
+			TotalChange: c.PositionChange{Amount: 9876543210, Percent: 12345},
+		}))
+		output := removeFormatting(m.View())
+		lines := strings.Split(output, "\n")
+		Expect(lines).To(HaveLen(2))
+		for _, line := range lines {
+			Expect(len([]rune(line))).To(BeNumerically("<=", 80))
+		}
+		Expect(output).To(ContainSubstring("↓ -1,234,567,890.00 (-12.00%)"))
+		Expect(output).To(ContainSubstring("↑ 9,876,543,210.00 (12,345.00%)"))
+	})
+
 	When("the change is positive", func() {
 		It("should render a summary with up arrow", func() {
 			m := NewModel(ctxFixture)

@@ -26,6 +26,7 @@ type Options struct {
 	RefreshInterval       int
 	Watchlist             string
 	Separate              bool
+	ThousandsSeparator    string
 	ExtraInfoExchange     bool
 	ExtraInfoFundamentals bool
 	ShowSummary           bool
@@ -87,6 +88,12 @@ func Validate(config *c.Config, options *Options, prevErr *error) func(*cobra.Co
 
 		if len(config.Currency) > 0 && (strings.ToUpper(config.Currency) != config.Currency || len(config.Currency) != 3) {
 			return errors.New("invalid config: Display currency may only be an ISO 4217 major currency or blank (eg GBP not GBp; default: USD)") //nolint:goerr113
+		}
+
+		switch config.ThousandsSeparator {
+		case "", ",", ".", "'", " ":
+		default:
+			return errors.New("invalid config: thousands-separator must be a comma, period, apostrophe, space, or none") //nolint:goerr113
 		}
 
 		// Validate lots in config.Lots (default group)
@@ -200,6 +207,7 @@ func readConfig(fs afero.Fs, configPathOption string) (c.Config, error) {
 
 func getReference(config c.Config) (c.Reference, error) {
 	styles := util.GetColorScheme(config.ColorScheme)
+	styles.ThousandsSeparator = config.ThousandsSeparator
 
 	return c.Reference{
 		Styles: styles,
@@ -220,6 +228,10 @@ func GetConfig(dep c.Dependencies, configPath string, options Options) (c.Config
 
 	config.RefreshInterval = getRefreshInterval(options.RefreshInterval, config.RefreshInterval)
 	config.Separate = getBoolOption(options.Separate, config.Separate)
+	config.ThousandsSeparator = getStringOption(options.ThousandsSeparator, config.ThousandsSeparator)
+	if config.ThousandsSeparator == "none" {
+		config.ThousandsSeparator = ""
+	}
 	config.ExtraInfoExchange = getBoolOption(options.ExtraInfoExchange, config.ExtraInfoExchange)
 	config.ExtraInfoFundamentals = getBoolOption(options.ExtraInfoFundamentals, config.ExtraInfoFundamentals)
 	config.ShowSummary = getBoolOption(options.ShowSummary, config.ShowSummary)

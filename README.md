@@ -83,6 +83,7 @@ ticker -w NET,AAPL,TSLA
 |`show-tags`        |  |--show-tags        |                |display currency, exchange name, and quote delay for each quote |
 |`show-fundamentals`|  |--show-fundamentals|                |display open price, previous close, and day range |
 |`show-separator`   |  |--show-separator   |                |layout with separators between each quote|
+|`thousands-separator`| |--thousands-separator|`none`       |group digits in the terminal display|
 |`show-summary`     |  |--show-summary     |                |show total day change, total value, and total value change|
 |`show-positions`   |  |--show-positions   |                |show positions including weight, average cost, and quantity|
 |`sort`             |  |--sort             |                |sort quotes on the UI - options are change percent (default), `alpha`, `value`, and `user`|
@@ -140,6 +141,11 @@ groups:
 * Quantities can be negative to represent closed positions (position netting), short positions, borrowed assets, and other concepts
 
 ### Display Options
+
+Use `ticker --thousands-separator=,` or set `thousands-separator: ","` in `.ticker.yaml` to display `7453823.00` as `7,453,823.00`.
+You can also use a space (`" "`), an apostrophe (`"'`), or a period (`"."`, which uses a decimal comma, as in `7.453.823,00`).
+Grouping is off by default. Use `--thousands-separator=none` to override a configured separator.
+Grouping applies after rounding and scaling and leaves the output of `ticker print` unchanged.
 
 With  `--show-summary`, `--show-tags`, `--show-fundamentals`, `--show-positions`, and `--show-separator` options set, the layout and information displayed expands:
 

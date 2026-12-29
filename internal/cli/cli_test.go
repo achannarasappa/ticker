@@ -21,6 +21,7 @@ import (
 	"github.com/achannarasappa/ticker/v5/internal/cli"
 	. "github.com/achannarasappa/ticker/v5/internal/cli"
 	c "github.com/achannarasappa/ticker/v5/internal/common"
+	"github.com/achannarasappa/ticker/v5/internal/ui/util"
 )
 
 func getStdout(fn func()) string {
@@ -53,6 +54,33 @@ var _ = Describe("Cli", func() {
 		dep     c.Dependencies
 		server  *ghttp.Server
 	)
+
+	It("applies the configured thousands separator to display values", func() {
+		writeConfigFile(dep.Fs, "watchlist: [GME]\nthousands-separator: ','\n")
+		config, err := cli.GetConfig(dep, "", Options{})
+		Expect(err).NotTo(HaveOccurred())
+		ctx, err := cli.GetContext(dep, config)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(util.ValueText(7453823, ctx.Reference.Styles)).To(ContainSubstring("7,453,823.00"))
+	})
+
+	It("allows the flag to override or disable grouping from the config file", func() {
+		writeConfigFile(dep.Fs, "watchlist: [GME]\nthousands-separator: ','\n")
+		for flag, expected := range map[string]string{".": ".", "none": "", " ": " "} {
+			cfg, err := GetConfig(dep, "", Options{ThousandsSeparator: flag})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cfg.ThousandsSeparator).To(Equal(expected))
+			Expect(Validate(&cfg, &Options{}, nil)(&cobra.Command{}, nil)).To(Succeed())
+		}
+	})
+
+	It("rejects ambiguous and non-printable separators", func() {
+		for _, sep := range []string{"0", ",,", "\n", "\x1b"} {
+			cfg := c.Config{ThousandsSeparator: sep}
+			err := Validate(&cfg, &Options{Watchlist: "GME"}, nil)(&cobra.Command{}, nil)
+			Expect(err).To(MatchError(ContainSubstring("thousands-separator")))
+		}
+	})
 
 	AfterEach(func() {
 		server.Close()

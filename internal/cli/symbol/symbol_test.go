@@ -105,6 +105,33 @@ var _ = Describe("Symbol", func() {
 
 		})
 
+		When("a ticker symbol uses Yahoo Finance as its source", func() {
+
+			It("should map it to the Yahoo Finance symbol", func() {
+				responseFixture := `"XNO.X","XNO-USD","yf"
+`
+				server.RouteToHandler("GET", "/symbols.csv",
+					ghttp.CombineHandlers(
+						ghttp.RespondWith(http.StatusOK, responseFixture, http.Header{"Content-Type": []string{"text/plain; charset=utf-8"}}),
+					),
+				)
+
+				expectedSymbols := symbol.TickerSymbolToSourceSymbol{
+					"XNO.X": symbol.SymbolSourceMap{
+						TickerSymbol: "XNO.X",
+						SourceSymbol: "XNO-USD",
+						Source:       c.QuoteSourceYahoo,
+					},
+				}
+
+				outputSymbols, outputErr := symbol.GetTickerSymbols(server.URL()+"/symbols.csv", nil)
+
+				Expect(outputSymbols).To(Equal(expectedSymbols))
+				Expect(outputErr).NotTo(HaveOccurred())
+			})
+
+		})
+
 		When("a malformed CSV is returned", func() {
 
 			It("should get ticker symbols", func() {

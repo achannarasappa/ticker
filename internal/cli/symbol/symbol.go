@@ -29,6 +29,10 @@ func parseQuoteSource(id string) c.QuoteSource {
 		return c.QuoteSourceCoinbase
 	}
 
+	if id == "yf" {
+		return c.QuoteSourceYahoo
+	}
+
 	return c.QuoteSourceUnknown
 }
 

@@ -87,6 +87,7 @@ var _ = Describe("Cli", func() {
 "ETH.X","ETH-USD","cb"
 "SOL.X","SOL-USD","cb"
 "XRP.X","XRP-USD","cb"
+"XNO.X","XNO-USD","yf"
 `
 		server.RouteToHandler("GET", "/symbols.csv",
 			ghttp.CombineHandlers(
@@ -302,6 +303,7 @@ var _ = Describe("Cli", func() {
 						"  - ADA.CB",             // coinbase
 						"  - BIT-31JAN25-CDE.CB", // coinbase futures
 						"  - SOL.X",              // ticker
+						"  - XNO.X",              // ticker, yahoo finance
 					}, "\n"),
 					AssertionErr: BeNil(),
 					AssertionCtx: g.MatchFields(g.IgnoreExtras, g.Fields{
@@ -313,6 +315,7 @@ var _ = Describe("Cli", func() {
 									"0": g.MatchFields(g.IgnoreExtras, g.Fields{
 										"Symbols": g.MatchAllElementsWithIndex(g.IndexIdentity, g.Elements{
 											"0": Equal("TSLA"),
+											"1": Equal("XNO-USD"),
 										}),
 										"Source": Equal(c.QuoteSourceYahoo),
 									}),
